@@ -1,4 +1,8 @@
 -- ExpressLRS Configurator dark theme & LCD drawing helpers (TX15 480x320)
+local gfx = assert(loadScript("/SCRIPTS/TOOLS/ExpressLRS/ui/gfx.lua"))()
+gfx.load()
+local lcd = gfx
+
 local function rgb(r, g, b)
     if lcd and lcd.RGB then
         return lcd.RGB(r, g, b)
@@ -6,7 +10,7 @@ local function rgb(r, g, b)
     return 0
 end
 
-local T = {}
+local T = { gfx = gfx }
 
 -- EdgeTX font flags (never combine two font indices!)
 T.FL_STD    = 0
@@ -48,8 +52,8 @@ T.ELRS_RED     = rgb(239, 68, 68)   -- Red (Critical / Bind / Offline)
 T.ELRS_SLATE   = rgb(148, 163, 184) -- Neutral / Read-only info
 
 -- Adaptive geometry (TX15 = 480x320, TX16S = 480x272, 800x480, 320x240)
-T.W            = LCD_W or 480
-T.H            = LCD_H or 320
+T.W            = gfx.W
+T.H            = gfx.H
 T.IS_NARROW    = T.W < 400
 T.HEADER_H     = 38
 T.SIDEBAR_W    = T.IS_NARROW and 0 or 106
@@ -85,9 +89,7 @@ function T.lqColor(lq)
 end
 
 local function fontPx(fontFlag)
-    if fontFlag == T.FL_SML then return 13 end
-    if fontFlag == T.FL_MID then return 24 end
-    return 18
+    return gfx.fontH(fontFlag)
 end
 
 function T.fill(x, y, w, h, col)

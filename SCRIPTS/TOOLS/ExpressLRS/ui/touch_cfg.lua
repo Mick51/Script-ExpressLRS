@@ -10,6 +10,7 @@ local C          = crsf.CONST
 
 local T = assert(loadScript("/SCRIPTS/TOOLS/ExpressLRS/ui/theme.lua"))()
 
+local lcd = T.gfx
 local UI = {
     folderWasReady = false,
     visibleFields = nil,
@@ -862,6 +863,25 @@ end
 -- Chrome: Header, Sidebar, Footer, Scrollbar
 -- ============================================================================
 
+local menuOpen = false
+local function drawLangMenu()
+    hitBoxes = {}
+    local w, h = 260, 150
+    local x, y = math.floor((T.W - w) / 2), math.floor((T.H - h) / 2)
+    T.card(x, y, w, h, nil, T.BORDER_HI)
+    local fr = T.gfx.lang == "fr"
+    T.text(x + 12, y + 10, fr and "Parametres - Langue" or "Settings - Language", T.TXT_MAIN, T.FL_BOLD)
+    local function item(iy, label, code)
+        local on = T.gfx.lang == code
+        T.button(x + 12, iy, w - 24, 34, label, on and T.BG_BTN_ACT or T.BG_BTN, T.BORDER_HI, T.TXT_MAIN, nil, T.FL_BOLD)
+        addHit(x + 12, iy, w - 24, 34, function() T.gfx.save(code); menuOpen = false end, 9)
+    end
+    item(y + 40, "English", "en")
+    item(y + 80, "Francais", "fr")
+    addHit(x + 12, y + 120, w - 24, 24, function() menuOpen = false end, 9)
+    T.text(x + math.floor(w / 2), y + 124, fr and "Fermer" or "Close", T.TXT_MUTED, bit32.bor(T.FL_CENTER, T.FL_SML))
+end
+
 local function drawHeader()
     T.fill(0, 0, T.W, T.HEADER_H - 2, T.BG_HEADER)
     T.fill(0, T.HEADER_H - 2, T.W, 2, T.ELRS_GREEN)
@@ -900,7 +920,7 @@ local function drawHeader()
     T.text(54, 20, sub,   subWarn and T.ELRS_AMBER or T.TXT_MUTED, T.FL_SML)
 
     if (session:isWriting() or session:isLoading()) and not T.IS_NARROW then
-        T.badge(T.W - 216, 7, 74, 22, "SYNC...", T.ELRS_AMBER, T.TXT_DARK, T.FL_SML)
+        T.badge(T.W - 252, 7, 74, 22, "SYNC...", T.ELRS_AMBER, T.TXT_DARK, T.FL_SML)
     end
 
     local rqly = sensorNum("RQly")
@@ -910,6 +930,9 @@ local function drawHeader()
     local telCol = connected and T.lqColor(rqly or 100) or T.ELRS_RED
     local telTxt = connected and ("LQ " .. tostring(rqly or 100) .. "%") or "NO LINK"
     T.badge(telX, 6, telW, 24, telTxt, telCol, T.TXT_DARK, T.FL_BOLD)
+
+    T.button(telX - 34, 6, 28, 24, "...", T.BG_BTN, T.BORDER, T.TXT_MUTED, nil, T.FL_SML)
+    addHit(telX - 34, 6, 28, 24, function() menuOpen = true; focusIdx = 0 end, 2)
 
     local ex = T.W - 42
     local exLbl = (viewMode == "params" and not Navigation.isAtRoot()) and "<" or "X"
@@ -1769,9 +1792,32 @@ function UI.render(event, touchState)
     end
 
     sampleLinkHistory()
-    handleTouch(event, touchState)
-    handleKeys(event)
-    handleSticks()
+    touchState = T.gfx.touch(touchState)
+    if menuOpen then
+        lockAllSticks()
+        if event == EVT_VIRTUAL_EXIT then
+            menuOpen = false
+        elseif event == EVT_VIRTUAL_NEXT or event == EVT_VIRTUAL_NEXT_REPT
+            or event == EVT_VIRTUAL_PREV or event == EVT_VIRTUAL_PREV_REPT then
+            -- wheel only moves the focus; ENTER applies
+            local list = focusableList()
+            local step = (event == EVT_VIRTUAL_NEXT or event == EVT_VIRTUAL_NEXT_REPT) and 1 or -1
+            if #list > 0 then
+                if focusIdx < 1 then focusIdx = (step == 1) and 1 or #list
+                else focusIdx = (focusIdx - 1 + step) % #list + 1 end
+            end
+        elseif event == EVT_VIRTUAL_ENTER then
+            local b = focusableList()[focusIdx]
+            if b then b.fn() else menuOpen = false end
+            focusIdx = 0
+        else
+            handleTouch(event, touchState)
+        end
+    else
+        handleTouch(event, touchState)
+        handleKeys(event)
+        handleSticks()
+    end
 
     hitBoxes = {}
     T.fill(0, 0, T.W, T.H, T.BG_APP)
@@ -1819,6 +1865,7 @@ function UI.render(event, touchState)
         drawConfirmActionModal()
     end
 
+    if menuOpen then drawLangMenu() end
     drawFocusRing()
 end
 
